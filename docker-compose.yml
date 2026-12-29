@@ -1,0 +1,24 @@
+# Local stack: the API plus PostgreSQL 16 with pgvector (demo database password is local-only).
+# Run: docker compose up --build   then open http://localhost:19041/docs
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: agentops
+      POSTGRES_PASSWORD: agentops-local
+      POSTGRES_DB: agentops
+    ports: ["25041:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentops -d agentops"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      AGENTOPS_DATABASE_URL: postgresql://agentops:agentops-local@postgres:5432/agentops
+      AGENTOPS_MODEL_PROVIDER: offline
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["19041:8000"]
