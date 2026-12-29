@@ -5,8 +5,6 @@ Each stage has a checklist. Evidence attached to an agent satisfies an item. Pro
 item for the current stage is open, and only a platform lead can promote. A tracking assistant drafts a
 readiness summary that cites every checklist item, but it has no promote permission. All agents are synthetic.
 
-PRD: [PRD-CH41-AGENTOPS-LIFECYCLE-TRACKER](../../../PRDs/PRD-CH41-AGENTOPS-LIFECYCLE-TRACKER.md)
-
 ## Architecture
 
 ```
@@ -57,6 +55,61 @@ Errors use `{"code", "message"}`: 401 `unauthenticated`, 403 `forbidden`, 404 `n
 | `readiness.summary` | summary | readiness summary |
 | `promotion.request` | promote | promote an agent (platform lead only) |
 
+## Architecture and flow diagrams
+
+Short forms are below. Full versions are in `docs/`.
+
+```mermaid
+flowchart LR
+    Client["HTTP client"] --> API["app/main.py routes"]
+    Host["MCP host"] --> MCP["app/mcp_server.py tools"]
+    API --> Tools["app/tools.py lifecycle rules"]
+    MCP --> Tools
+    MCP --> Assistant["app/agent.py TrackingAssistant"]
+    Assistant --> Tools
+    Tools --> Store["app/store.py Store"]
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as app/main.py
+    participant T as app/tools.py
+    C->>API: POST /v1/agents/{id}/promotions (platform-lead)
+    API->>T: promote(role, agent_id, decision)
+    T-->>API: PromotionBlocked or updated agent
+    API-->>C: 409 promotion_blocked or 200 AgentOut
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Design
+    Design --> Build: promote, items evidenced
+    Build --> Release: promote, items evidenced
+    Release --> Operate: promote, items evidenced
+    Operate --> Retire: promote, items evidenced
+    Design --> Design: blocked while items open
+    Build --> Build: blocked while items open
+    Release --> Release: blocked while items open
+    Operate --> Operate: blocked while items open
+```
+
+```mermaid
+sequenceDiagram
+    participant Host as MCP host
+    participant Srv as app/mcp_server.py
+    participant T as app/tools.py
+    Host->>Srv: promotion.request (role, agent_id, decision)
+    Srv->>T: promote, which calls authorize(promote)
+    T-->>Srv: allowed, PromotionBlocked, or PermissionError
+    Srv-->>Host: agent or tool error
+```
+
+- [Architecture](docs/architecture.md)
+- [Request flow](docs/request-flow.md)
+- [Agentic flow](docs/agentic-flow.md)
+- [MCP and agent invocations](docs/mcp-agent-invocations.md)
+
 ## Run with Docker Compose
 
 ```
@@ -66,7 +119,7 @@ curl -X POST -H 'X-Role: platform-lead' -H 'Content-Type: application/json' \
   -d '{"decision":"Approved"}' http://localhost:19041/v1/agents/AGT-002/promotions   # 409 until evidence is attached
 ```
 
-Postgres (pgvector image; this PRD needs no vector columns) listens on port 25041. The demo database
+Postgres (pgvector image; no vector columns are needed) listens on port 25041. The demo database
 password in `docker-compose.yml` is local only.
 
 ## Tests
@@ -78,7 +131,7 @@ python -m pytest -q tests/unit --cov=app --cov-report=term
 Measured: **29 passed**. Line coverage of `app/`: **85%** overall; **89%** excluding `app/aws.py`
 (AWS adapter, excluded by convention; no unit tests).
 
-PRD acceptance criteria covered by tests:
+Acceptance criteria covered by tests:
 - promotion is blocked when evidence is missing (`test_promotion_is_blocked_when_evidence_is_missing`)
 - readiness summary cites each checklist item (`test_readiness_summary_cites_every_checklist_item`)
 - history shows every stage change with the actor (`test_history_shows_every_stage_change_with_actor`)

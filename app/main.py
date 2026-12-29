@@ -24,8 +24,7 @@ app = FastAPI(
     version="0.1.0",
     description="Tracks each internal agent through design, build, release, operate and retire. Checks the stage "
                 "checklist against attached evidence, blocks promotion while items are open, drafts a readiness "
-                "summary, and keeps the full history. The tracking assistant cannot promote. "
-                "PRD: PRD-CH41-AGENTOPS-LIFECYCLE-TRACKER.",
+                "summary, and keeps the full history. The tracking assistant cannot promote.",
 )
 
 
